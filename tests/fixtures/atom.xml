@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="de">
+  <title>heise online Top-News</title>
+  <link href="https://www.example-tech.de/" rel="alternate"/>
+  <entry>
+    <title type="text">Neue Chip-Generation vorgestellt</title>
+    <link rel="self" href="https://www.example-tech.de/api/1"/>
+    <link rel="alternate" type="text/html" href="https://www.example-tech.de/news/chip-1.html?wt_mc=rss.red.ho.ho.atom.beitrag.beitrag"/>
+    <summary type="html">&lt;p&gt;Der Hersteller verspricht &lt;strong&gt;deutlich&lt;/strong&gt; mehr Leistung.&lt;/p&gt;</summary>
+    <content type="html">&lt;img src="https://www.example-tech.de/img/chip.jpg"&gt;</content>
+    <published>2026-12-01T08:00:00+01:00</published>
+    <updated>2026-12-01T09:00:00+01:00</updated>
+    <id>urn:example:1</id>
+  </entry>
+</feed>

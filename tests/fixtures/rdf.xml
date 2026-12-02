@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:orfon="http://rss.orf.at/1.0/">
+  <channel rdf:about="https://orf.at"><title>news.ORF.at</title></channel>
+  <item rdf:about="https://orf.at/stories/3400000/">
+    <title>Nationalrat beschließt Budget</title>
+    <link>https://orf.at/stories/3400000/</link>
+    <dc:subject>Inland</dc:subject>
+    <dc:date>2026-12-01T12:00:00+01:00</dc:date>
+    <orfon:usid>news:3400000</orfon:usid>
+  </item>
+  <item rdf:about="https://orf.at/stories/3400001/">
+    <title>Fußball: Rapid gewinnt Derby</title>
+    <link>https://orf.at/stories/3400001/</link>
+    <dc:subject>Sport</dc:subject>
+    <dc:date>2026-12-01T13:00:00+01:00</dc:date>
+  </item>
+</rdf:RDF>

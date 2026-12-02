@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Test DE</title>
+    <item>
+      <title>Bundestag beschließt Haushalt</title>
+      <link>https://www.example.de/inland/haushalt-100.html</link>
+      <pubDate>Tue, 01 Dec 2026 11:30:00 +0100</pubDate>
+      <description>Der Bundestag hat den Haushalt verabschiedet. Die Opposition kritisiert die Neuverschuldung.</description>
+      <content:encoded><![CDATA[<p><a href="https://www.example.de/inland/haushalt-100.html"><img src="https://images.tagesschau.de/image/1234/AAABk/16x9-640/bundestag.jpg" alt="Bundestag" /></a><br/><br/>Der Bundestag hat den Haushalt verabschiedet. <a href="#">mehr</a></p>]]></content:encoded>
+      <guid>https://www.example.de/inland/haushalt-100.html</guid>
+    </item>
+    <item>
+      <title>Doppelt kodiert &amp;amp; mit Tags</title>
+      <link>https://www.example.de/x</link>
+      <description>&lt;p&gt;Text mit &lt;b&gt;fett&lt;/b&gt; und &amp;quot;Zitat&amp;quot;&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

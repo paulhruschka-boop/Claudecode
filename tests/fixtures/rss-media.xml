@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title><![CDATA[Test World]]></title>
+    <item>
+      <title><![CDATA[Leaders meet in Brussels for climate talks]]></title>
+      <description><![CDATA[Talks are expected to last &amp; continue into the night.]]></description>
+      <link>https://news.example.org/world-europe-1?at_medium=RSS&amp;at_campaign=rss</link>
+      <guid isPermaLink="false">https://news.example.org/world-europe-1#0</guid>
+      <pubDate>Tue, 01 Dec 2026 10:15:00 GMT</pubDate>
+      <media:thumbnail width="240" height="135" url="https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/abc/live/photo.jpg"/>
+    </item>
+    <item>
+      <title>Second story without image</title>
+      <link>https://news.example.org/second</link>
+      <pubDate>Tue, 01 Dec 2026 09:00:00 +0100</pubDate>
+    </item>
+    <item>
+      <title></title>
+      <link>https://news.example.org/no-title</link>
+    </item>
+  </channel>
+</rss>
