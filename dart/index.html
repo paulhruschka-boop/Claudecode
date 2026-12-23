@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dart Autoscore</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Darts">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0e100f">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e100f;--panel:#171a18;--panel2:#1f2320;--line:#2d332f;--ink:#f3ecda;--mute:#a7a291;--red:#e0393e;--green:#1c9d55;--cream:#f1e6c8;--gold:#f2bf4a;
+--num:'Barlow Condensed','Arial Narrow','Roboto Condensed',system-ui,sans-serif;--body:'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:600;text-decoration:none}
+.btn:hover{border-color:#4a544d}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.green{background:var(--green);border-color:var(--green);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:10px 18px;background:#090a09;border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo h1{margin:0;font:700 28px/1 var(--num);letter-spacing:.3px}
+.logo small{display:block;font:500 14px/1.3 var(--body);color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 12px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:14px;font-weight:600;white-space:nowrap}
+.pill i{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.pill.ok i{background:var(--green);box-shadow:0 0 0 4px rgba(28,157,85,.25)}
+.pill.warn i{background:var(--gold)}
+.pill.bad i{background:var(--red)}
+@media(max-width:600px){header{padding:8px 10px;gap:8px}.logo{flex:1 1 100%}.logo h1{font-size:24px}header .btn{min-height:40px;padding:6px 10px;font-size:15px}.pill{font-size:13px;padding:5px 10px}}
+</style>
+<header>
+  <div class="logo">
+    <svg width="36" height="36" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="19" fill="#111"/><circle r="16" fill="#d8353b"/><circle r="14.4" fill="#efe3c3"/><circle r="9.5" fill="#17924c"/><circle r="8" fill="#191714"/><circle r="3" fill="#17924c"/><circle r="1.4" fill="#d8353b"/></svg>
+    <div><h1>Dart Autoscore</h1><small id="modeChip">501 · Double Out</small></div>
+  </div>
+  <span class="pill" id="camPill"><i></i><span>Kamera aus</span></span>
+  <button class="btn" id="btnNew" type="button">Neues Spiel</button>
+  <button class="btn" id="btnSettings" type="button">Einstellungen</button>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;padding:16px;max-width:1560px;margin:0 auto}
+@media(max-width:940px) and (orientation:portrait),(max-width:680px){main{grid-template-columns:minmax(0,1fr);padding:10px}}
+@media(max-height:500px) and (orientation:landscape){main{padding:8px;gap:8px}.pl.on .rem{font-size:56px}.coach .tgt{font-size:48px}}
+.cam{display:grid;gap:10px;align-content:start;align-self:start}
+#stage{position:relative;border-radius:12px;overflow:hidden;background:#000}
+#view{display:block;width:auto;height:auto;max-width:100%;max-height:72vh;margin:0 auto;touch-action:none;cursor:crosshair}
+#camEmpty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:20px;background:radial-gradient(circle at 50% 42%,#1d2621 0,#0a0b0a 72%)}
+#stage.off #view{position:absolute;inset:0;width:100%;height:100%;max-height:none}
+#stage.off #camEmpty{position:relative;inset:auto;min-height:300px}
+#camEmpty h2{font:700 34px/1.05 var(--num);margin:0}
+#camEmpty p{margin:0;color:var(--mute);max-width:48ch}
+#camEmpty .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#camEmpty #camErr{color:var(--gold);font-weight:600}
+#calBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#211d12;border:1px solid var(--gold);border-radius:12px;padding:10px 12px}
+#calBar span{flex:1 1 260px;font-weight:600}
+#toast{pointer-events:none;position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--cream);color:#16130e;font-weight:600;padding:9px 14px;border-radius:10px;max-width:calc(100% - 24px);text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.camtools{display:flex;flex-wrap:wrap;gap:8px}
+.camtools select{flex:1 1 220px}
+select,input[type=text]{min-height:44px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:16px}
+.meter{margin:0;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.help{border-top:1px solid var(--line);padding-top:4px}
+.help summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.help ol{margin:0 0 8px;padding-left:22px;color:#d9d2bf}
+.help li{margin:4px 0}
+</style>
+<main>
+<section class="card cam" aria-label="Kamera">
+  <div id="stage" class="off">
+    <canvas id="view" width="1280" height="720"></canvas>
+    <div id="camEmpty">
+      <h2>Kamera auf die Scheibe richten</h2>
+      <p>Webcam oder Handy fest montieren, schräg von der Seite oder von unten. Danach einmal kalibrieren, dann zählt die App jeden Pfeil automatisch.</p>
+      <div class="row"><button class="btn red" id="btnCam" type="button">Kamera starten</button><button class="btn" id="btnFile" type="button">Videodatei testen</button></div>
+      <p id="camErr" hidden></p>
+    </div>
+    <div id="toast" hidden role="status"></div>
+  </div>
+  <div id="calBar" hidden><span id="calText"></span><button class="btn" id="calCancel" type="button">Abbrechen</button><button class="btn" id="calRedo" type="button">Neu setzen</button><button class="btn green" id="calDone" type="button">Fertig</button></div>
+  <div class="camtools">
+    <select id="camSel" aria-label="Kamera wählen"><option value="">Kamera wählen</option></select>
+    <button class="btn" id="btnCal" type="button">Kalibrieren</button>
+    <button class="btn" id="btnRef" type="button">Referenzbild neu</button>
+    <button class="btn" id="btnCamStop" type="button">Kamera aus</button>
+    <input type="file" id="fileVid" accept="video/*" hidden>
+  </div>
+  <p class="meter" id="meter" hidden></p>
+  <details class="help">
+    <summary>So stellst du die Kamera auf</summary>
+    <ol>
+      <li>Kamera fest montieren (Stativ, Klemme), ca. 40–80 cm vor der Scheibe und <b>schräg seitlich oder von unten</b>. Dann siehst du die Pfeile im Bild als längliche Striche, und die Spitze lässt sich sauber finden.</li>
+      <li>Für gleichmäßiges Licht sorgen, am besten mit einem LED-Ring. Harte Schatten und flackerndes Licht stören die Erkennung.</li>
+      <li><b>Kalibrieren</b>: Tippe nacheinander auf die Außenkante des Doppelrings in der Mitte von 20, 6, 3 und 11. Danach die Punkte ziehen, bis das Gitter genau auf den Drähten liegt.</li>
+      <li>Werfen. Nach jedem Treffer kurz ruhig halten, nach drei Pfeilen ziehen. Sobald die Scheibe wieder leer ist, geht es automatisch weiter.</li>
+      <li>Falsch erkannt? Tippe auf das Pfeil-Feld unter dem Spielstand und dann auf die richtige Stelle der Scheibe.</li>
+      <li>iPhone: Die App läuft dort nur über ihren https-Link in Safari, nicht als heruntergeladene Datei. Beim ersten Start die Kamera erlauben.</li>
+      <li>Mac + iPhone: Öffne die Datei am Mac in Google Chrome. Dein iPhone kann per Integrationskamera die Webcam des Macs sein – wähle es dann unter „Kamera wählen“ aus.</li>
+    </ol>
+  </details>
+</section>
+
+<style>
+.side{display:grid;gap:12px;align-content:start}
+.coach{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;background:var(--cream);color:#17140f;border:0;min-height:96px}
+.coach .lbl{font-size:14px;font-weight:600;color:#5e5544}
+.coach .tgt{font:700 64px/.95 var(--num);letter-spacing:.5px}
+.coach .tgt.small{font-size:36px;line-height:1.05}
+.coach .cr{flex:1 1 200px}
+.route{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.route span{font:700 24px/1 var(--num);padding:6px 11px;border-radius:8px;background:#e2d3a9}
+.route span.now{background:#17140f;color:var(--cream)}
+.route em{font:600 16px/1.2 var(--body);font-style:normal;color:#5e5544;align-self:center}
+.players{display:grid;gap:8px}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--panel);border:2px solid var(--line)}
+.pl.on{border-color:var(--red);background:linear-gradient(90deg,#2b1718,#1a1918 65%)}
+.pl .name{font:700 23px/1.1 var(--num)}
+.pl .sub{font-size:14px;color:var(--mute)}
+.pl .rem{font:700 48px/1 var(--num);font-variant-numeric:tabular-nums;text-align:right}
+.pl.on .rem{font-size:72px;color:#fff}
+.prog{height:6px;background:#2d332f;border-radius:4px;margin-top:7px;overflow:hidden}
+.prog b{display:block;height:100%;background:var(--green)}
+.turn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(92px,auto);gap:8px}
+.slot{position:relative;min-height:72px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);font:700 34px/1 var(--num)}
+.slot small{position:absolute;top:5px;right:8px;font:500 11px var(--body);color:var(--mute)}
+.slot.sel{border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+.slot:disabled{cursor:default;color:#59605a}
+.ttl{display:grid;place-content:center;text-align:center;border-radius:12px;background:#0b0c0b;border:1px solid var(--line);font:700 40px/1 var(--num);padding:6px 10px}
+.ttl small{font:500 12px var(--body);color:var(--mute);margin-bottom:2px}
+.ttl.bust{color:var(--red)}
+#turnInfo{min-height:24px;margin:10px 0;color:var(--mute);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#legEnd{margin-top:12px;padding:14px;border-radius:12px;background:#12231a;border:1px solid var(--green)}
+#legEnd h3{margin:0 0 4px;font:700 32px/1.05 var(--num)}
+#legEnd p{margin:0 0 10px;color:#cfe6d6}
+#legEnd .row{display:flex;flex-wrap:wrap;gap:8px}
+.boardcard svg{display:block;width:100%;max-width:440px;margin:0 auto;cursor:pointer;touch-action:manipulation;user-select:none}
+.bn{font:600 19px var(--num);fill:#f3ecda;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#hl{fill:rgba(242,191,74,.42);stroke:#f2bf4a;stroke-width:2.6;pointer-events:none;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{fill:rgba(242,191,74,.12)}}
+.mk circle{fill:#fff;stroke:#000;stroke-width:1.6}
+.mk text{font:700 10px var(--body);text-anchor:middle;dominant-baseline:central;fill:#000}
+.mk.bot circle{fill:#9fd6ff}
+.mk.sel circle{fill:var(--gold)}
+.mk{pointer-events:none}
+#calTgt circle{fill:none;stroke:#f2bf4a;stroke-width:3;pointer-events:none}
+#calTgt .ct2{fill:#f2bf4a}
+.hint{margin:8px 0 0;text-align:center;color:var(--mute);font-size:14px}
+</style>
+<section class="side" aria-label="Spielstand">
+  <div id="coach" class="card coach" aria-live="polite"></div>
+  <div id="players" class="players"></div>
+  <div class="card">
+    <div class="turn" id="turn"></div>
+    <div id="turnInfo"></div>
+    <div class="acts">
+      <button class="btn" id="btnUndo" type="button">Rückgängig</button>
+      <button class="btn" id="btnMiss" type="button">Miss</button>
+      <button class="btn red" id="btnNext" type="button">Weiter</button>
+    </div>
+    <div id="legEnd" hidden><h3 id="legTitle"></h3><p id="legText"></p><div class="row"><button class="btn green" id="btnLeg" type="button">Nächstes Leg</button><button class="btn" id="btnNew2" type="button">Neues Spiel</button></div></div>
+  </div>
+  <div class="card boardcard">
+    <svg id="board" viewBox="-232 -232 464 464" role="img" aria-label="Dartscheibe zum manuellen Eintragen"></svg>
+    <p class="hint">Tippe auf die Scheibe, um einen Pfeil einzutragen. Zum Korrigieren zuerst oben das Pfeil-Feld antippen.</p>
+  </div>
+</section>
+</main>
+
+<style>
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:0;width:min(580px,calc(100vw - 20px));max-height:calc(100vh - 20px)}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog form{padding:18px 20px;display:grid;gap:12px}
+dialog h2{margin:0;font:700 32px/1 var(--num)}
+dialog h3{margin:6px 0 0;font:700 21px/1.1 var(--num);color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative;display:block}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.seg span{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-weight:600}
+.seg input:checked+span{background:var(--cream);color:#16130e;border-color:var(--cream)}
+.seg input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
+.opt{display:grid;gap:10px}
+.optrow{display:grid;gap:6px}
+.optrow>span{font-size:14px;color:var(--mute);font-weight:600}
+.chk{display:flex;gap:10px;align-items:center;min-height:40px}
+.chk input{width:22px;height:22px;accent-color:var(--red)}
+.plrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,150px) 44px;gap:8px}
+.plrow .x{padding:0}
+.note{margin:0;font-size:14px;color:var(--mute)}
+.rng{display:grid;gap:4px}
+.rng span{display:flex;justify-content:space-between;font-weight:600}
+.rng output{color:var(--gold);font-variant-numeric:tabular-nums}
+.rng input{width:100%;accent-color:var(--red);min-height:32px}
+.fld{display:grid;gap:4px;font-weight:600}
+.dlgacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:4px}
+</style>
+<dialog id="dlgNew">
+  <form id="frmNew">
+    <h2>Neues Spiel</h2>
+    <div class="seg" role="radiogroup" aria-label="Spielmodus">
+      <label><input type="radio" name="mode" value="x01" checked><span>X01</span></label>
+      <label><input type="radio" name="mode" value="atc"><span>Around the Clock</span></label>
+    </div>
+    <div class="opt" id="optX01">
+      <div class="optrow"><span>Startpunkte</span><div class="seg">
+        <label><input type="radio" name="start" value="301"><span>301</span></label>
+        <label><input type="radio" name="start" value="501" checked><span>501</span></label>
+        <label><input type="radio" name="start" value="701"><span>701</span></label>
+      </div></div>
+      <div class="optrow"><span>Finish</span><div class="seg">
+        <label><input type="radio" name="out" value="single"><span>Single Out</span></label>
+        <label><input type="radio" name="out" value="double" checked><span>Double Out</span></label>
+        <label><input type="radio" name="out" value="master"><span>Master Out</span></label>
+      </div></div>
+    </div>
+    <div class="opt" id="optATC" hidden>
+      <div class="optrow"><span>Was zählt als Treffer</span><div class="seg">
+        <label><input type="radio" name="atcMode" value="any" checked><span>Jedes Feld</span></label>
+        <label><input type="radio" name="atcMode" value="double"><span>Nur Doppel</span></label>
+        <label><input type="radio" name="atcMode" value="triple"><span>Nur Triple</span></label>
+      </div></div>
+      <label class="chk"><input type="checkbox" id="atcBull" checked> Bull zum Abschluss</label>
+      <label class="chk"><input type="checkbox" id="atcSkip"> Doppel/Triple springen 2 bzw. 3 Zahlen weiter</label>
+    </div>
+    <h3>Spieler und Bots</h3>
+    <div id="plRows" class="opt"></div>
+    <div><button type="button" class="btn" id="addPl">+ Spieler oder Bot</button></div>
+    <p class="note">Bot Leicht ≈ Ø 40, Mittel ≈ Ø 60, Profi ≈ Ø 95 Punkte pro Aufnahme. Für Around the Clock allein einfach nur dich eintragen.</p>
+    <div class="dlgacts"><button type="button" class="btn" id="newCancel">Abbrechen</button><button class="btn red" type="submit">Los geht's</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgSet">
+  <form id="frmSet">
+    <h2>Einstellungen</h2>
+    <h3>Trainer und Ton</h3>
+    <label class="chk"><input type="checkbox" id="sCoachShow"> Trainer anzeigen (Zielfeld und Checkout-Weg)</label>
+    <label class="chk"><input type="checkbox" id="sCoachVoice"> Trainer sagt an, was du werfen sollst</label>
+    <label class="chk"><input type="checkbox" id="sCaller"> Punkte ansagen</label>
+    <label class="chk"><input type="checkbox" id="sBeep"> Piepton bei erkanntem Pfeil</label>
+    <div><button type="button" class="btn" id="voiceTest">Stimme testen</button></div>
+    <h3>Erkennung</h3>
+    <label class="rng"><span>Pixel-Schwelle (niedriger = empfindlicher) <output id="oThresh"></output></span><input type="range" id="sThresh" min="15" max="120" step="1"></label>
+    <label class="rng"><span>Ruhezeit, bis ein Treffer zählt <output id="oSettle"></output></span><input type="range" id="sSettle" min="200" max="1500" step="50"></label>
+    <label class="rng"><span>Spitzen-Korrektur <output id="oTipExt"></output></span><input type="range" id="sTipExt" min="0" max="20" step="1"></label>
+    <label class="fld">Pfeilspitze liegt im Kamerabild
+      <select id="sTip"><option value="auto">automatisch (schmales Ende)</option><option value="down">unten</option><option value="up">oben</option><option value="left">links</option><option value="right">rechts</option></select></label>
+    <label class="chk"><input type="checkbox" id="sAutoNext"> Nach dem Pfeile-Ziehen automatisch weiter</label>
+    <label class="chk"><input type="checkbox" id="sLockExp"> Belichtung und Fokus fixieren (wenn die Kamera es kann)</label>
+    <label class="chk"><input type="checkbox" id="sGrid"> Kalibrier-Gitter im Kamerabild zeigen</label>
+    <label class="chk"><input type="checkbox" id="sDebug"> Debug-Ansicht (erkannte Pixel und Messwerte)</label>
+    <div class="dlgacts"><button type="button" class="btn" id="calClear">Kalibrierung löschen</button><button class="btn red" type="submit">Schließen</button></div>
+  </form>
+</dialog>
+
+<script>
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const ORDER = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const R = { bull:6.35, outer:15.9, tIn:99, tOut:107, dIn:162, dOut:170 };
+const RMASK = 235, PROC_MAX = 600;
+const LEVELS = { easy:{ name:'Leicht', sigma:20 }, mid:{ name:'Mittel', sigma:13 }, pro:{ name:'Profi', sigma:7 } }; // Streuung in mm, kalibriert auf Leg-Schnitt ~40 / ~60 / ~95
+const OUTNAME = { single:'Single Out', double:'Double Out', master:'Master Out' };
+const ATCNAME = { any:'Jedes Feld', double:'Nur Doppel', triple:'Nur Triple' };
+const SRCNAME = { cam:'Kamera', hand:'manuell', bot:'Bot' };
+const BOT_MS = { first:1000, step:850, end:1600 };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('dartas.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v){ try { localStorage.setItem('dartas.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const S = Object.assign({ thresh:45, settle:450, tipExt:0, tip:'auto', autoNext:true, lockExp:true, grid:true, debug:false,
+  caller:true, coachShow:true, coachVoice:true, beep:true, camId:'', autoCam:false }, store.get('settings', {}));
+const saveSettings = () => store.set('settings', S);
+
+/* ================= Board ================= */
+const mk = (n, m) => ({ n, m, v: n * m });
+function scoreAt(x, y){
+  const r = Math.hypot(x, y);
+  if (r <= R.bull) return mk(25, 2);
+  if (r <= R.outer) return mk(25, 1);
+  if (r > R.dOut) return mk(0, 0);
+  const a = Math.atan2(y, x) * 180 / Math.PI;
+  const i = Math.floor(((((90 - a + 9) % 360) + 360) % 360) / 18) % 20;
+  const m = (r >= R.tIn && r <= R.tOut) ? 3 : (r >= R.dIn ? 2 : 1);
+  return mk(ORDER[i], m);
+}
+function label(h){
+  if (!h || h.m === 0) return 'Miss';
+  if (h.n === 25) return h.m === 2 ? 'Bull' : '25';
+  return (h.m === 3 ? 'T' : h.m === 2 ? 'D' : '') + h.n;
+}
+function speakLabel(h){
+  if (!h || h.m === 0) return 'daneben';
+  if (h.n === 25) return h.m === 2 ? 'Bull' : 'Single Bull';
+  return (h.m === 3 ? 'Triple ' : h.m === 2 ? 'Doppel ' : 'Single ') + h.n;
+}
+function aimPoint(t){
+  if (t.n === 25) return t.m === 2 ? [0, 0] : [0, 11];
+  const a = (90 - 18 * ORDER.indexOf(t.n)) * Math.PI / 180;
+  const r = t.m === 3 ? 103 : t.m === 2 ? 166 : 134;
+  return [r * Math.cos(a), r * Math.sin(a)];
+}
+
+/* ================= Homographie ================= */
+function solve(A, b){
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++){
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) throw new Error('singular');
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++){
+      if (r === c) continue;
+      const f = M[r][c] / M[c][c];
+      if (f) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+function homography(src, dst){
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++){
+    const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  }
+  return [...solve(A, b), 1];
+}
+function applyH(H, x, y){
+  const w = H[6] * x + H[7] * y + H[8];
+  return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w];
+}
+
+/* ================= Checkout-Rechner ================= */
+const THROWS = [];
+for (let n = 1; n <= 20; n++) for (const m of [1, 2, 3]) THROWS.push(mk(n, m));
+THROWS.push(mk(25, 1), mk(25, 2));
+const TC = { 20:1, 19:1.2, 18:1.5, 17:1.7, 16:1.8, 15:2, 14:2.2, 13:2.4, 12:2.4, 11:2.6, 10:2.4 };
+function tcost(t){
+  if (t.n === 25) return t.m === 2 ? 3.5 : 2.5;
+  if (t.m === 1) return 0.5;
+  if (t.m === 3) return TC[t.n] || 3;
+  return t.n === 20 ? 2.5 : 3;
+}
+const DC = { 20:0, 16:0.1, 18:0.5, 12:0.6, 10:0.7, 8:0.8, 14:1, 6:1.2, 4:1.4, 2:1.8, 1:3 };
+function fcost(t, out){
+  // Bull als letzter Pfeil zählt fast wie ein zusätzlicher Pfeil: mit genug Pfeilen lieber über ein Doppel
+  const dbl = t.m === 2 ? (t.n === 25 ? (out === 'single' ? 2.5 : 100.6) : (DC[t.n] ?? 1.5 + (19 - t.n) * 0.03)) : null;
+  if (out === 'double') return dbl ?? Infinity;
+  if (out === 'master') return dbl ?? (t.m === 3 ? tcost(t) + 0.3 : Infinity);
+  if (dbl != null) return dbl + 0.6;
+  return t.m === 1 ? (t.n === 25 ? 2.5 : 0.3) : tcost(t);
+}
+const coCache = {};
+function coTable(out){
+  if (coCache[out]) return coCache[out];
+  const best = [null, [], [], []];
+  const fin = THROWS.filter(t => fcost(t, out) < Infinity);
+  const setup = THROWS.slice().sort((a, b) => tcost(a) - tcost(b) || b.v - a.v);
+  const put = (k, r, c) => {
+    const s = r.reduce((x, t) => x + t.v, 0);
+    if (s > 180) return;
+    const b = best[k][s];
+    if (!b || c < b.c) best[k][s] = { r, c };
+  };
+  for (const f of fin) put(1, [f], 100 + fcost(f, out));
+  for (const a of setup) for (const f of fin) put(2, [a, f], 200 + tcost(a) + fcost(f, out));
+  for (const a of setup) for (const b of setup){
+    if (b.v > a.v) continue;
+    for (const f of fin) put(3, [a, b, f], 300 + tcost(a) + tcost(b) + fcost(f, out));
+  }
+  const within = [null, [], [], []];
+  for (let d = 1; d <= 3; d++) for (let s = 0; s <= 180; s++){
+    let b = null;
+    for (let k = 1; k <= d; k++){ const x = best[k][s]; if (x && (!b || x.c < b.c)) b = x; }
+    within[d][s] = b;
+  }
+  return (coCache[out] = within);
+}
+function coInfo(rem, d, out){
+  if (d < 1 || rem < 1 || rem > 180) return null;
+  return coTable(out)[Math.min(d, 3)][rem] || null;
+}
+const checkout = (rem, d, out) => coInfo(rem, d, out)?.r || null;
+function leaveScore(L, out){
+  if (L > 170) return 40 + (L - 170) / 10;
+  const b = coInfo(L, 3, out);
+  return b ? b.c / 10 : 40;
+}
+function setupThrow(rem, d, out){
+  const minLeft = out === 'single' ? 1 : 2;
+  if (d >= 2 || rem > 230){
+    for (const t of [mk(20,3), mk(19,3), mk(18,3), mk(20,1), mk(19,1), mk(5,1), mk(1,1)]) if (rem - t.v >= minLeft) return t;
+  }
+  let best = null, bs = Infinity;
+  for (const t of THROWS){
+    if (rem - t.v < minLeft) continue;
+    const s = leaveScore(rem - t.v, out) + tcost(t);
+    if (s < bs){ bs = s; best = t; }
+  }
+  return best || mk(1, 1);
+}
+
+/* ================= Spiel ================= */
+const DEFAULT_CFG = { mode:'x01', start:501, out:'double', atcMode:'any', atcBull:true, atcSkip:false,
+  players:[{ name:'Spieler 1', kind:'human', level:'mid' }, { name:'Bot Mittel', kind:'bot', level:'mid' }] };
+let G = null, undoStack = [], selSlot = null;
+let prevPhase = null, prevCur = null, lastSpoken = '';
+
+function atcTargets(c){ const t = []; for (let i = 1; i <= 20; i++) t.push(i); if (c.atcBull) t.push(25); return t; }
+function atcName(n, mode){ if (n === 25) return 'Bull'; return (mode === 'double' ? 'D' : mode === 'triple' ? 'T' : '') + n; }
+function atcOk(h, tgt, mode){
+  if (!h || h.m === 0 || h.n !== tgt) return false;
+  if (tgt === 25) return mode === 'double' ? h.m === 2 : true;
+  return mode === 'any' ? true : mode === 'double' ? h.m === 2 : h.m === 3;
+}
+function evalTurn(){
+  const c = G.cfg, ds = G.turn.darts;
+  if (c.mode === 'x01'){
+    let r = G.turn.start, bust = false, out = false, used = 0;
+    for (const h of ds){
+      used++; r -= h.v;
+      if (r < 0){ bust = true; break; }
+      if (r === 0){
+        const ok = c.out === 'single' || (c.out === 'double' && h.m === 2) || (c.out === 'master' && h.m >= 2);
+        if (ok) out = true; else bust = true;
+        break;
+      }
+      if (r === 1 && c.out !== 'single'){ bust = true; break; }
+    }
+    const rem = bust ? G.turn.start : r;
+    return { rem, bust, out, used, total: bust ? 0 : G.turn.start - r, done: bust || out || ds.length >= 3 };
+  }
+  const T = atcTargets(c);
+  let i = G.turn.start, hits = 0, used = 0;
+  for (const h of ds){
+    if (i >= T.length) break;
+    used++;
+    if (atcOk(h, T[i], c.atcMode)){
+      hits++;
+      i = Math.min(T.length, i + ((c.atcSkip && c.atcMode === 'any' && h.n !== 25) ? h.m : 1));
+    }
+  }
+  const out = i >= T.length;
+  return { idx: i, hits, used, out, bust: false, total: hits, done: out || ds.length >= 3 };
+}
+function newGame(cfg){
+  cancelBot();
+  G = { cfg: JSON.parse(JSON.stringify(cfg)), leg: 1, starter: 0, cur: 0, phase: 'throw', winner: null, turn: null,
+    players: cfg.players.map(p => ({ name: p.name, kind: p.kind, level: p.level, legs: 0 })) };
+  resetLeg();
+  undoStack = []; selSlot = null; lastSpoken = ''; prevPhase = null; prevCur = null;
+  save(); afterChange({ newTurn: true });
+}
+function resetLeg(){
+  for (const p of G.players){ p.rem = G.cfg.start; p.idx = 0; p.darts = 0; p.scored = 0; p.hits = 0; p.last = null; p.turns = 0; }
+  G.cur = G.starter; G.winner = null; G.t0 = Date.now();
+  startTurn();
+}
+function startTurn(){
+  const p = G.players[G.cur];
+  G.turn = { darts: [], start: G.cfg.mode === 'x01' ? p.rem : p.idx };
+  G.phase = 'throw';
+}
+function snapshot(){ undoStack.push(JSON.stringify(G)); if (undoStack.length > 120) undoStack.shift(); }
+function save(){ store.set('game', G); }
+function commitTurn(e){
+  const p = G.players[G.cur];
+  if (G.cfg.mode === 'x01'){ p.rem = e.rem; p.scored += e.total; p.last = e.bust ? 'Bust' : e.total; }
+  else { p.idx = e.idx; p.hits += e.hits; p.last = e.hits; }
+  p.darts += e.out ? e.used : 3;
+  p.turns++;
+}
+function settle(){
+  const e = evalTurn();
+  if (e.done){
+    if (e.out){ commitTurn(e); G.phase = 'done'; G.winner = G.cur; G.players[G.cur].legs++; legWon(); }
+    else G.phase = 'takeout';
+  } else G.phase = 'throw';
+}
+function legWon(){
+  const p = G.players[G.cur];
+  if (G.cfg.mode !== 'atc' || p.kind !== 'human') return;
+  const key = 'atcRecord.' + G.cfg.atcMode + (G.cfg.atcBull ? '.bull' : '') + (G.cfg.atcSkip ? '.skip' : '');
+  const rec = store.get(key, null);
+  G.record = rec;
+  if (rec == null || p.darts < rec){ store.set(key, p.darts); G.newRecord = true; } else G.newRecord = false;
+}
+function addHit(h, src){
+  if (!G || G.phase !== 'throw') return false;
+  if (src !== 'bot') snapshot();
+  G.turn.darts.push({ n: h.n, m: h.m, v: h.v, x: h.x ?? null, y: h.y ?? null, src });
+  settle(); save(); afterChange({ dart: true });
+  return true;
+}
+function editAllowed(){
+  if (!G) return false;
+  if (G.phase === 'done'){ toast('Leg beendet. Zum Korrigieren „Rückgängig“ nutzen.'); return false; }
+  if (G.players[G.cur].kind === 'bot'){ toast('Der Bot ist gerade am Zug.'); return false; }
+  return true;
+}
+function replaceHit(i, h){
+  if (!editAllowed() || !G.turn.darts[i]) return;
+  snapshot();
+  G.turn.darts[i] = { n: h.n, m: h.m, v: h.v, x: h.x ?? null, y: h.y ?? null, src: 'hand' };
+  selSlot = null; settle(); save(); afterChange({});
+}
+function removeHit(i){
+  if (!editAllowed() || !G.turn.darts[i]) return;
+  snapshot(); G.turn.darts.splice(i, 1);
+  selSlot = null; settle(); save(); afterChange({});
+}
+function next(src){
+  if (!G) return;
+  if (G.phase === 'done'){ if (src !== 'cam') newLeg(); return; }
+  const p = G.players[G.cur];
+  if (src !== 'bot' && p.kind === 'bot') return;
+  if (src !== 'bot') snapshot();
+  if (G.phase === 'throw' && G.turn.darts.length) announceTurnEnd();
+  commitTurn(evalTurn());
+  selSlot = null;
+  G.cur = (G.cur + 1) % G.players.length;
+  startTurn(); save(); afterChange({ newTurn: true });
+}
+function newLeg(){
+  if (!G) return;
+  snapshot(); cancelBot();
+  G.leg++; G.starter = (G.starter + 1) % G.players.length;
+  resetLeg(); selSlot = null; save(); afterChange({ newTurn: true });
+}
+function undo(){
+  if (!undoStack.length){ toast('Nichts zum Rückgängigmachen.'); return; }
+  cancelBot();
+  G = JSON.parse(undoStack.pop());
+  selSlot = null; prevPhase = G.phase; prevCur = G.cur;
+  save(); afterChange({ undo: true });
+}
+
+/* ================= Trainer ================= */
+function coachPlan(){
+  if (!G || G.phase !== 'throw') return null;
+  const c = G.cfg, e = evalTurn(), d = 3 - G.turn.darts.length;
+  if (c.mode === 'x01'){
+    const route = checkout(e.rem, d, c.out);
+    if (route) return { aim: route[0], route, rem: e.rem, finish: true };
+    return { aim: setupThrow(e.rem, d, c.out), route: null, rem: e.rem, finish: false };
+  }
+  const T = atcTargets(c), tgt = T[e.idx];
+  if (tgt == null) return null;
+  const m = tgt === 25 ? (c.atcMode === 'double' ? 2 : 1) : (c.atcMode === 'double' ? 2 : c.atcMode === 'triple' ? 3 : 1);
+  return { aim: mk(tgt, m), atc: true, idx: e.idx, total: T.length, wide: c.atcMode === 'any', name: atcName(tgt, c.atcMode) };
+}
+function coachSpeech(plan, fresh){
+  const c = G.cfg;
+  if (plan.atc){
+    if (plan.aim.n === 25) return c.atcMode === 'double' ? 'Bull' : 'Bull oder Single Bull';
+    return c.atcMode === 'any' ? 'Die ' + plan.aim.n : speakLabel(plan.aim);
+  }
+  if (plan.finish){
+    const r = plan.route.map(speakLabel).join(', ');
+    return (fresh ? 'Du brauchst ' : 'Noch ') + plan.rem + '. ' + r;
+  }
+  if (plan.rem <= 170 && fresh) return 'Rest ' + plan.rem + ', kein Finish. ' + speakLabel(plan.aim);
+  return speakLabel(plan.aim);
+}
+function coachSpeak(){
+  if (!G || !S.coachVoice || G.phase !== 'throw') return;
+  const p = G.players[G.cur];
+  if (p.kind !== 'human') return;
+  const plan = coachPlan();
+  if (!plan) return;
+  const fresh = G.turn.darts.length === 0;
+  const aimKey = plan.route ? plan.route.map(label).join(' ') : label(plan.aim);
+  const key = [G.leg, G.cur, p.turns, aimKey].join('|');
+  if (key === lastSpoken) return;
+  lastSpoken = key;
+  const humans = G.players.filter(q => q.kind === 'human').length;
+  say((humans > 1 && fresh ? p.name + '. ' : '') + coachSpeech(plan, fresh));
+}
+function announceTurnEnd(){
+  if (!S.caller || !G) return;
+  const e = evalTurn(), p = G.players[G.cur];
+  if (G.cfg.mode === 'x01'){
+    if (G.phase === 'done') say('Game Shot! ' + p.name);
+    else if (e.bust) say('Überworfen');
+    else say(e.total === 180 ? 'Hundertachtzig!' : String(e.total));
+  } else {
+    if (G.phase === 'done') say('Geschafft! ' + p.darts + ' Pfeile');
+    else say(e.hits === 0 ? 'Kein Treffer' : e.hits === 1 ? 'Ein Treffer' : e.hits + ' Treffer');
+  }
+}
+
+/* ================= Bots ================= */
+function gauss(){ let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+let botTok = 0, botBusy = false;
+function cancelBot(){ botTok++; botBusy = false; }
+function scheduleBot(){
+  if (!G || botBusy) return;
+  const p = G.players[G.cur];
+  if (p.kind !== 'bot' || G.phase !== 'throw') return;
+  botBusy = true;
+  const tok = ++botTok;
+  setTimeout(() => botStep(tok), BOT_MS.first);
+}
+function botThrow(level, plan){
+  const [ax, ay] = (plan.atc && plan.aim.n === 25) ? [0, 0] : aimPoint(plan.aim);
+  const s = (LEVELS[level] || LEVELS.mid).sigma;
+  const x = ax + s * gauss(), y = ay + s * gauss();
+  const h = scoreAt(x, y); h.x = +x.toFixed(1); h.y = +y.toFixed(1);
+  return h;
+}
+function botStep(tok){
+  if (tok !== botTok || !G) return;
+  const p = G.players[G.cur];
+  if (p.kind !== 'bot' || G.phase !== 'throw'){ botBusy = false; return; }
+  const plan = coachPlan();
+  if (!plan){ botBusy = false; return; }
+  addHit(botThrow(p.level, plan), 'bot');
+  if (G.phase === 'throw') setTimeout(() => botStep(tok), BOT_MS.step);
+  else if (G.phase === 'takeout') setTimeout(() => { if (tok !== botTok) return; botBusy = false; next('bot'); }, BOT_MS.end);
+  else botBusy = false;
+}
+
+/* ================= Ton ================= */
+let voice = null, actx = null;
+function pickVoice(){
+  try {
+    const vs = speechSynthesis.getVoices();
+    voice = vs.find(v => /^de/i.test(v.lang) && /google|anna|helena|katja|markus|petra|yannick|hedda|stefan/i.test(v.name)) || vs.find(v => /^de/i.test(v.lang)) || null;
+  } catch (e) {}
+}
+if ('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function say(text){
+  if (!text || !('speechSynthesis' in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'de-DE'; if (voice) u.voice = voice; u.rate = 1.03;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function beep(f = 880, d = 0.09){
+  if (!S.beep) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + d + 0.02);
+  } catch (e) {}
+}
+let toastT = 0;
+function toast(msg, ms = 2800){
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms);
+}
+
+/* ================= Anzeige ================= */
+function afterChange(info){
+  render();
+  if (G && !info.undo && prevCur === G.cur && prevPhase === 'throw' && G.phase !== 'throw') announceTurnEnd();
+  if (G){ prevPhase = G.phase; prevCur = G.cur; }
+  coachSpeak();
+  scheduleBot();
+  setDetMode(detMode());
+}
+function render(){
+  if (!G) return;
+  const c = G.cfg;
+  $('modeChip').textContent = c.mode === 'x01'
+    ? `${c.start} · ${OUTNAME[c.out]} · Leg ${G.leg}`
+    : `Around the Clock · ${ATCNAME[c.atcMode]}${c.atcBull ? ' + Bull' : ''}`;
+  renderPlayers(); renderTurn(); renderCoach(); renderMarks(); renderPill();
+}
+function renderPlayers(){
+  const c = G.cfg, e = evalTurn();
+  $('players').innerHTML = G.players.map((p, i) => {
+    const on = i === G.cur;
+    let big, sub, prog = '';
+    if (c.mode === 'x01'){
+      big = on && G.phase !== 'done' ? e.rem : p.rem;
+      const avg = p.darts ? (p.scored / p.darts * 3).toFixed(1) : '–';
+      sub = `Ø ${avg} · Letzte: ${p.last ?? '–'}`;
+    } else {
+      const T = atcTargets(c), idx = on && G.phase !== 'done' ? e.idx : p.idx;
+      big = idx >= T.length ? 'Fertig' : atcName(T[idx], c.atcMode);
+      const darts = p.darts + (on && G.phase !== 'done' ? G.turn.darts.length : 0);
+      const q = p.darts ? Math.round(p.hits / p.darts * 100) + ' % Treffer' : '– % Treffer';
+      sub = `${darts} Pfeile · ${q}`;
+      prog = `<div class="prog"><b style="width:${(idx / T.length * 100).toFixed(1)}%"></b></div>`;
+    }
+    const kind = p.kind === 'bot' ? 'Bot · ' + LEVELS[p.level].name : 'Spieler';
+    const legs = G.players.length > 1 ? ` · ${p.legs} ${p.legs === 1 ? 'Leg' : 'Legs'}` : '';
+    return `<div class="pl${on ? ' on' : ''}"><div><div class="name">${esc(p.name)}</div><div class="sub">${kind}${legs}</div><div class="sub">${sub}</div>${prog}</div><div class="rem">${esc(big)}</div></div>`;
+  }).join('');
+}
+function renderTurn(){
+  const c = G.cfg, e = evalTurn(), ds = G.turn.darts, p = G.players[G.cur];
+  const slots = [0, 1, 2].map(i => {
+    const h = ds[i];
+    return `<button type="button" class="slot${selSlot === i ? ' sel' : ''}" data-i="${i}"${h ? '' : ' disabled'} aria-label="Pfeil ${i + 1}">${h ? label(h) : '–'}${h ? `<small>${SRCNAME[h.src] || ''}</small>` : ''}</button>`;
+  }).join('');
+  const total = c.mode === 'x01' ? (e.bust ? 'BUST' : G.turn.start - e.rem) : e.hits;
+  $('turn').innerHTML = slots + `<div class="ttl${e.bust ? ' bust' : ''}"><small>${c.mode === 'x01' ? 'Aufnahme' : 'Treffer'}</small>${total}</div>`;
+  let info = '';
+  if (selSlot != null && ds[selSlot]) info = `<span>Pfeil ${selSlot + 1} ausgewählt: tippe auf die Scheibe oder auf „Miss“.</span><button type="button" class="btn" id="btnDel">Pfeil löschen</button>`;
+  else if (G.phase === 'takeout') info = `<span>${e.bust ? 'Überworfen. ' : ''}${p.kind === 'bot' ? 'Bot ist fertig …' : (camOn && cal.H && S.autoNext ? 'Pfeile ziehen, danach geht es automatisch weiter.' : 'Pfeile ziehen und „Weiter“ drücken.')}</span>`;
+  else if (G.phase === 'throw' && p.kind === 'human') info = `<span>${esc(p.name)} wirft – Pfeil ${ds.length + 1} von 3</span>`;
+  else if (G.phase === 'throw') info = `<span>${esc(p.name)} wirft …</span>`;
+  $('turnInfo').innerHTML = info;
+  const humanTurn = p.kind === 'human' && G.phase !== 'done';
+  $('btnMiss').disabled = !(humanTurn && (G.phase === 'throw' || selSlot != null));
+  $('btnNext').disabled = !(humanTurn || G.phase === 'done');
+  $('btnNext').textContent = G.phase === 'done' ? (c.mode === 'x01' ? 'Nächstes Leg' : 'Nochmal') : 'Weiter';
+  $('btnUndo').disabled = !undoStack.length;
+  const le = $('legEnd');
+  le.hidden = G.phase !== 'done';
+  if (G.phase === 'done'){
+    const w = G.players[G.winner];
+    if (c.mode === 'x01'){
+      const last = ds[e.used - 1];
+      $('legTitle').textContent = 'Game Shot! ' + w.name;
+      $('legText').textContent = `Checkt ${G.turn.start} mit ${label(last)} · ${w.darts} Pfeile · Ø ${(w.scored / w.darts * 3).toFixed(1)}`;
+      $('btnLeg').textContent = 'Nächstes Leg';
+    } else {
+      $('legTitle').textContent = (G.players.length > 1 ? w.name + ' gewinnt!' : 'Geschafft!');
+      let t = `${w.darts} Pfeile · ${Math.round(w.hits / w.darts * 100)} % Treffer · ${Math.round((Date.now() - G.t0) / 1000)} s`;
+      if (w.kind === 'human' && G.newRecord) t += ' · Neuer Rekord!';
+      else if (w.kind === 'human' && G.record != null) t += ` · Rekord: ${G.record} Pfeile`;
+      $('legText').textContent = t;
+      $('btnLeg').textContent = 'Nochmal';
+    }
+  }
+}
+function renderCoach(){
+  const box = $('coach');
+  if (!S.coachShow || !G){ box.hidden = true; return; }
+  box.hidden = false;
+  const p = G.players[G.cur];
+  if (G.phase === 'done'){ box.innerHTML = `<div><div class="lbl">Trainer</div><div class="tgt small">Leg vorbei – stark!</div></div>`; return; }
+  if (G.phase === 'takeout'){ box.innerHTML = `<div><div class="lbl">${esc(p.name)}</div><div class="tgt small">${p.kind === 'bot' ? 'Bot ist fertig' : 'Pfeile ziehen'}</div></div>`; return; }
+  if (p.kind === 'bot'){ box.innerHTML = `<div><div class="lbl">${esc(p.name)} (${LEVELS[p.level].name}) ist am Zug</div><div class="tgt small">Bot wirft …</div></div>`; return; }
+  const plan = coachPlan();
+  if (!plan){ box.innerHTML = ''; return; }
+  let lbl, route = '';
+  if (plan.atc){
+    lbl = `Ziel ${plan.idx + 1} von ${plan.total}`;
+    route = `<em>${G.cfg.atcMode === 'any' ? 'Single, Doppel oder Triple zählen' : ATCNAME[G.cfg.atcMode]}</em>`;
+    box.innerHTML = `<div><div class="lbl">Trainer: wirf auf</div><div class="tgt">${plan.name}</div></div><div class="cr"><div class="lbl">${lbl}</div><div class="route">${route}</div></div>`;
+    return;
+  }
+  if (plan.finish){
+    lbl = `Checkout · Rest ${plan.rem}`;
+    route = plan.route.map((t, i) => `<span class="${i === 0 ? 'now' : ''}">${label(t)}</span>`).join('');
+  } else {
+    lbl = plan.rem > 170 ? `Punkte sammeln · Rest ${plan.rem}` : `Rest ${plan.rem} · Finish vorbereiten`;
+    const left = plan.rem - plan.aim.v;
+    route = `<em>danach Rest ${left}${checkout(left, 3, G.cfg.out) ? ' (Finish möglich)' : ''}</em>`;
+  }
+  box.innerHTML = `<div><div class="lbl">Trainer: wirf</div><div class="tgt">${label(plan.aim)}</div></div><div class="cr"><div class="lbl">${lbl}</div><div class="route">${route}</div></div>`;
+}
+function P(r, a){ const t = a * Math.PI / 180; return `${(r * Math.cos(t)).toFixed(2)} ${(-r * Math.sin(t)).toFixed(2)}`; }
+function sector(r0, r1, a0, a1){ return `M${P(r1, a1)}A${r1} ${r1} 0 0 0 ${P(r1, a0)}L${P(r0, a0)}A${r0} ${r0} 0 0 1 ${P(r0, a1)}Z`; }
+const circ = r => `M${r} 0A${r} ${r} 0 1 0 ${-r} 0A${r} ${r} 0 1 0 ${r} 0Z`;
+function targetPath(t, wide){
+  if (t.n === 25) return t.m === 2 ? circ(R.bull) : circ(R.outer);
+  const i = ORDER.indexOf(t.n), a0 = 90 - 18 * i + 9, a1 = 90 - 18 * i - 9;
+  if (wide) return sector(R.outer, R.dOut, a0, a1);
+  if (t.m === 3) return sector(R.tIn, R.tOut, a0, a1);
+  if (t.m === 2) return sector(R.dIn, R.dOut, a0, a1);
+  return sector(R.outer, R.tIn, a0, a1) + sector(R.tOut, R.dIn, a0, a1);
+}
+function buildBoard(){
+  let s = `<circle r="229" fill="#0b0b0b"/>`;
+  for (let i = 0; i < 20; i++){
+    const a0 = 90 - 18 * i + 9, a1 = 90 - 18 * i - 9, dark = i % 2 === 0;
+    const ring = dark ? '#d8353b' : '#17924c', single = dark ? '#1a1815' : '#efe3c3';
+    s += `<path d="${sector(R.dIn, R.dOut, a0, a1)}" fill="${ring}"/><path d="${sector(R.tOut, R.dIn, a0, a1)}" fill="${single}"/>`;
+    s += `<path d="${sector(R.tIn, R.tOut, a0, a1)}" fill="${ring}"/><path d="${sector(R.outer, R.tIn, a0, a1)}" fill="${single}"/>`;
+    const t = (90 - 18 * i) * Math.PI / 180;
+    s += `<text class="bn" x="${(197 * Math.cos(t)).toFixed(1)}" y="${(-197 * Math.sin(t)).toFixed(1)}">${ORDER[i]}</text>`;
+  }
+  s += `<circle r="${R.outer}" fill="#17924c"/><circle r="${R.bull}" fill="#d8353b"/>`;
+  s += `<g fill="none" stroke="#c9c9c9" stroke-opacity=".5" stroke-width=".8">` + [R.bull, R.outer, R.tIn, R.tOut, R.dIn, R.dOut].map(r => `<circle r="${r}"/>`).join('');
+  for (let i = 0; i < 20; i++){ const a = 90 - 18 * i + 9; s += `<path d="M${P(R.outer, a)}L${P(R.dOut, a)}"/>`; }
+  s += `</g><path id="hl" fill-rule="evenodd" d=""/><g id="calTgt" style="display:none"><circle r="16"/><circle class="ct2" r="4"/></g><g id="marks"></g>`;
+  $('board').innerHTML = s;
+}
+function renderMarks(){
+  if (!G) return;
+  $('marks').innerHTML = G.turn.darts.map((h, i) => h.x == null ? '' :
+    `<g class="mk${h.src === 'bot' ? ' bot' : ''}${selSlot === i ? ' sel' : ''}" transform="translate(${h.x} ${-h.y})"><circle r="8"/><text>${i + 1}</text></g>`).join('');
+  const show = S.coachShow && G.phase === 'throw' && G.players[G.cur].kind === 'human' && !cal.mode;
+  const plan = show ? coachPlan() : null;
+  $('hl').setAttribute('d', plan ? targetPath(plan.aim, plan.wide) : '');
+  const ct = $('calTgt');
+  if (cal.mode === 'place' && cal.pts.length < 4){ const t = CAL_T[cal.pts.length]; ct.setAttribute('transform', `translate(${t.xy[0]} ${-t.xy[1]})`); ct.style.display = ''; }
+  else ct.style.display = 'none';
+}
+function renderPill(){
+  const pill = $('camPill');
+  let cls = '', txt;
+  if (!camOn) txt = 'Kamera aus';
+  else if (cal.mode) { cls = 'warn'; txt = 'Kalibrierung'; }
+  else if (!cal.H) { cls = 'bad'; txt = 'Bitte kalibrieren'; }
+  else if (V.mode === 'darts') { cls = 'ok'; txt = V.moving ? 'Bewegung …' : 'Bereit – wirf!'; }
+  else if (V.mode === 'takeout') { cls = 'warn'; txt = 'Pfeile ziehen'; }
+  else txt = (G && G.players[G.cur].kind === 'bot') ? 'Bot am Zug' : 'Pause';
+  pill.className = 'pill ' + cls;
+  pill.lastElementChild.textContent = txt;
+}
+
+/* ================= Kamera & Erkennung ================= */
+const video = document.createElement('video');
+video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('muted', '');
+video.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
+document.body.appendChild(video);
+const view = $('view'), vctx = view.getContext('2d');
+const pc = document.createElement('canvas'), pctx = pc.getContext('2d', { willReadFrequently: true });
+const dbgC = document.createElement('canvas'), dctx = dbgC.getContext('2d');
+const hasRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+let stream = null, camOn = false;
+const CAL_T = [
+  { n:20, xy:[0, 170], txt:'in der Mitte der 20' },
+  { n:6, xy:[170, 0], txt:'in der Mitte der 6' },
+  { n:3, xy:[0, -170], txt:'in der Mitte der 3' },
+  { n:11, xy:[-170, 0], txt:'in der Mitte der 11' }
+];
+const cal = { pts: (store.get('calib', null) || {}).pts || [], H: null, Hi: null, mode: null, drag: null, ptr: null, backup: null };
+const V = { mode: 'idle', crop: null, mask: null, prev: null, ref: null, empty: null, bin: null, stableSince: 0, moving: false,
+  sawBig: false, resetPending: true, lastProc: 0, mot: 0, chg: 0, dbg: null, log: [], th: null };
+
+function computeH(){
+  if (cal.pts.length !== 4 || !video.videoWidth){ cal.H = cal.Hi = null; V.crop = null; return; }
+  const W = video.videoWidth, Hh = video.videoHeight;
+  const src = cal.pts.map(([u, v]) => [u * W, v * Hh]), dst = CAL_T.map(t => t.xy);
+  try { cal.H = homography(src, dst); cal.Hi = homography(dst, src); } catch (e) { cal.H = cal.Hi = null; }
+  computeCrop();
+}
+function calValid(){
+  if (cal.pts.length !== 4) return false;
+  let sign = 0;
+  for (let i = 0; i < 4; i++){
+    const a = cal.pts[i], b = cal.pts[(i + 1) % 4], c = cal.pts[(i + 2) % 4];
+    const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(cr) < 1e-6) return false;
+    if (!sign) sign = Math.sign(cr); else if (Math.sign(cr) !== sign) return false;
+  }
+  return true;
+}
+function computeCrop(){
+  V.crop = null;
+  if (!cal.Hi) return;
+  const W = video.videoWidth, Hh = video.videoHeight;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let k = 0; k < 72; k++){
+    const a = k / 72 * 2 * Math.PI, [u, v] = applyH(cal.Hi, RMASK * Math.cos(a), RMASK * Math.sin(a));
+    x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v);
+  }
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W, Math.ceil(x1)); y1 = Math.min(Hh, Math.ceil(y1));
+  const w = x1 - x0, h = y1 - y0;
+  if (!(w > 20 && h > 20)) return;
+  const s = Math.min(1, PROC_MAX / Math.max(w, h)), pw = Math.max(1, Math.round(w * s)), ph = Math.max(1, Math.round(h * s));
+  pc.width = pw; pc.height = ph;
+  const mask = new Uint8Array(pw * ph);
+  let n170 = 0;
+  for (let j = 0; j < ph; j++) for (let i = 0; i < pw; i++){
+    const [bx, by] = applyH(cal.H, x0 + (i + 0.5) / s, y0 + (j + 0.5) / s), r = Math.hypot(bx, by);
+    if (r < RMASK){ mask[j * pw + i] = 1; if (r < R.dOut) n170++; }
+  }
+  const ppm2 = Math.max(0.05, n170 / (Math.PI * R.dOut * R.dOut));
+  V.crop = { x0, y0, w, h, s, pw, ph, ppm2 };
+  V.mask = mask; V.bin = new Uint8Array(pw * ph);
+  V.th = { move: Math.max(6, 12 * ppm2), min: Math.max(12, 30 * ppm2), max: 9000 * ppm2, big: 6000 * ppm2, empty: Math.max(20, 120 * ppm2) };
+  V.prev = V.ref = V.empty = null; V.resetPending = true;
+}
+function detMode(){
+  if (!G || cal.mode) return 'idle';
+  if (G.phase === 'throw') return G.players[G.cur].kind === 'human' ? 'darts' : 'idle';
+  return 'takeout';
+}
+function setDetMode(m){
+  if (m === V.mode) return;
+  V.mode = m;
+  if (m === 'darts') V.resetPending = true;
+  if (m === 'takeout') V.sawBig = false;
+  renderPill();
+}
+function diffCount(a, b, out){
+  const M = V.mask, N = M.length, T = S.thresh;
+  let sd = 0, sc = 0;
+  for (let i = 0, p = 0; i < N; i += 7, p += 28){ if (M[i]){ sd += (a[p] + a[p + 1] + a[p + 2]) - (b[p] + b[p + 1] + b[p + 2]); sc++; } }
+  const off = sc ? sd / sc / 3 : 0;
+  let n = 0;
+  for (let i = 0, p = 0; i < N; i++, p += 4){
+    let on = 0;
+    if (M[i]){
+      const r = a[p] - off, g = a[p + 1] - off, bl = a[p + 2] - off;
+      const d = Math.abs(r - b[p]) + Math.abs(g - b[p + 1]) + Math.abs(bl - b[p + 2]);
+      if (d > T){
+        on = 1;
+        // Schatten: gleichmäßig abgedunkelt (alle Kanäle ~gleicher Faktor) -> kein Pfeil
+        if (out && b[p] > 30 && b[p + 1] > 30 && b[p + 2] > 30){
+          const kr = r / b[p], kg = g / b[p + 1], kb = bl / b[p + 2], k = (kr + kg + kb) / 3;
+          if (k > 0.45 && k < 0.95 && Math.max(Math.abs(kr - k), Math.abs(kg - k), Math.abs(kb - k)) < 0.07) on = 0;
+        }
+        n += on;
+      }
+    }
+    if (out) out[i] = on;
+  }
+  return n;
+}
+function extract(bin, pw, ph){
+  const N = pw * ph, cl = new Uint8Array(N);
+  let cnt = 0;
+  for (let y = 1; y < ph - 1; y++){
+    const o = y * pw;
+    for (let x = 1; x < pw - 1; x++){
+      const i = o + x;
+      if (!bin[i]) continue;
+      const s = bin[i - 1] + bin[i + 1] + bin[i - pw] + bin[i + pw] + bin[i - pw - 1] + bin[i - pw + 1] + bin[i + pw - 1] + bin[i + pw + 1];
+      if (s >= 2){ cl[i] = 1; cnt++; }
+    }
+  }
+  const minC = V.th.min * 0.6;
+  if (cnt < minC) return null;
+  const dl = new Uint8Array(N), D = 2;
+  for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++){
+    if (!cl[y * pw + x]) continue;
+    for (let dy = -D; dy <= D; dy++){
+      const yy = y + dy; if (yy < 0 || yy >= ph) continue;
+      for (let dx = -D; dx <= D; dx++){ const xx = x + dx; if (xx >= 0 && xx < pw) dl[yy * pw + xx] = 1; }
+    }
+  }
+  const lab = new Int32Array(N), st = new Int32Array(N), comps = [null];
+  let nl = 0, bestL = 0;
+  for (let i = 0; i < N; i++){
+    if (!dl[i] || lab[i]) continue;
+    nl++; let sp = 0, c = 0, bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
+    st[sp++] = i; lab[i] = nl;
+    while (sp){
+      const j = st[--sp], x = j % pw, y = (j / pw) | 0;
+      if (cl[j]){ c++; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+      for (let dy = -1; dy <= 1; dy++){
+        const yy = y + dy; if (yy < 0 || yy >= ph) continue;
+        for (let dx = -1; dx <= 1; dx++){
+          const xx = x + dx; if (xx < 0 || xx >= pw) continue;
+          const q = yy * pw + xx;
+          if (dl[q] && !lab[q]){ lab[q] = nl; st[sp++] = q; }
+        }
+      }
+    }
+    comps.push({ c, x0: bx0, y0: by0, x1: bx1, y1: by1 });
+    if (!bestL || c > comps[bestL].c) bestL = nl;
+  }
+  if (!bestL || comps[bestL].c < minC) return null;
+  // Teile desselben Pfeils zusammenführen (z. B. dunkler Schaft auf schwarzem Feld unsichtbar)
+  const keep = new Uint8Array(nl + 1);
+  keep[bestL] = 1;
+  const gap = 30 * Math.sqrt(V.crop.ppm2), minPart = Math.max(4, minC * 0.1);
+  let mb = { ...comps[bestL] }, total = mb.c, grew = true;
+  while (grew){
+    grew = false;
+    for (let l = 1; l <= nl; l++){
+      if (keep[l] || comps[l].c < minPart) continue;
+      const q = comps[l];
+      const gx = Math.max(0, q.x0 - mb.x1, mb.x0 - q.x1), gy = Math.max(0, q.y0 - mb.y1, mb.y0 - q.y1);
+      if (Math.hypot(gx, gy) <= gap){
+        keep[l] = 1; total += q.c; grew = true;
+        mb = { x0: Math.min(mb.x0, q.x0), y0: Math.min(mb.y0, q.y0), x1: Math.max(mb.x1, q.x1), y1: Math.max(mb.y1, q.y1) };
+      }
+    }
+  }
+  const xs = new Float32Array(total), ys = new Float32Array(total);
+  let n = 0, mx = 0, my = 0;
+  for (let i = 0; i < N; i++) if (cl[i] && keep[lab[i]]){ const x = i % pw, y = (i / pw) | 0; xs[n] = x; ys[n] = y; mx += x; my += y; n++; }
+  mx /= n; my /= n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n; i++){ const dx = xs[i] - mx, dy = ys[i] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+  sxx /= n; syy /= n; sxy /= n;
+  const tr = sxx + syy, det = sxx * syy - sxy * sxy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+  const l1 = tr / 2 + disc, l2 = Math.max(1e-6, tr / 2 - disc);
+  let ex, ey;
+  if (Math.abs(sxy) > 1e-9){ ex = l1 - syy; ey = sxy; } else if (sxx >= syy){ ex = 1; ey = 0; } else { ex = 0; ey = 1; }
+  const nn = Math.hypot(ex, ey); ex /= nn; ey /= nn;
+  const ts = new Float32Array(n);
+  let tmin = 1e9, tmax = -1e9;
+  for (let i = 0; i < n; i++){ const t = (xs[i] - mx) * ex + (ys[i] - my) * ey; ts[i] = t; if (t < tmin) tmin = t; if (t > tmax) tmax = t; }
+  const L = tmax - tmin, band = Math.max(2, L * 0.25);
+  let cA = 0, cB = 0;
+  for (let i = 0; i < n; i++){ if (ts[i] <= tmin + band) cA++; if (ts[i] >= tmax - band) cB++; }
+  const A = [mx + ex * tmin, my + ey * tmin], B = [mx + ex * tmax, my + ey * tmax];
+  const elong = Math.sqrt(l1 / l2);
+  let useA;
+  switch (S.tip){
+    case 'down': useA = A[1] > B[1]; break;
+    case 'up': useA = A[1] < B[1]; break;
+    case 'left': useA = A[0] < B[0]; break;
+    case 'right': useA = A[0] > B[0]; break;
+    default: useA = elong < 1.6 ? A[1] > B[1] : cA < cB;
+  }
+  // Spitze verfeinern: Achse nur aus dem vorderen Teil (Barrel) bestimmen
+  let ox = useA ? -ex : ex, oy = useA ? -ey : ey;
+  const span = Math.max(4, 0.35 * L);
+  let lx = 0, ly = 0, ln = 0;
+  for (let i = 0; i < n; i++) if (useA ? ts[i] <= tmin + span : ts[i] >= tmax - span){ lx += xs[i]; ly += ys[i]; ln++; }
+  let fx = ox, fy = oy;
+  if (ln >= 8){
+    lx /= ln; ly /= ln;
+    let a2 = 0, b2 = 0, c2 = 0;
+    for (let i = 0; i < n; i++) if (useA ? ts[i] <= tmin + span : ts[i] >= tmax - span){ const dx = xs[i] - lx, dy = ys[i] - ly; a2 += dx * dx; b2 += dy * dy; c2 += dx * dy; }
+    a2 /= ln; b2 /= ln; c2 /= ln;
+    const tr2 = a2 + b2, ds2 = Math.sqrt(Math.max(0, tr2 * tr2 / 4 - (a2 * b2 - c2 * c2)));
+    const m1 = tr2 / 2 + ds2, m2 = Math.max(1e-6, tr2 / 2 - ds2);
+    if (m1 / m2 > 2.2){
+      let gx, gy;
+      if (Math.abs(c2) > 1e-9){ gx = m1 - b2; gy = c2; } else if (a2 >= b2){ gx = 1; gy = 0; } else { gx = 0; gy = 1; }
+      const gn = Math.hypot(gx, gy); gx /= gn; gy /= gn;
+      if (gx * ox + gy * oy < 0){ gx = -gx; gy = -gy; }
+      if (gx * ox + gy * oy > 0.8){ fx = gx; fy = gy; }
+    }
+  } else { lx = mx; ly = my; }
+  let best = -1e9;
+  for (let i = 0; i < n; i++){ const s = (xs[i] - lx) * fx + (ys[i] - ly) * fy; if (s > best) best = s; }
+  let tx = 0, ty = 0, tc = 0;
+  for (let i = 0; i < n; i++){
+    const s = (xs[i] - lx) * fx + (ys[i] - ly) * fy;
+    const perp = Math.abs(-(xs[i] - lx) * fy + (ys[i] - ly) * fx);
+    if (s >= best - 1.5 && perp < 6){ tx += xs[i]; ty += ys[i]; tc++; }
+  }
+  if (!tc){ for (let i = 0; i < n; i++){ const s = (xs[i] - lx) * fx + (ys[i] - ly) * fy; if (s >= best - 1.5){ tx += xs[i]; ty += ys[i]; tc++; } } }
+  const ext = (S.tipExt || 0) / 100 * L;
+  const tip = [tx / tc + fx * ext, ty / tc + fy * ext];
+  return { tip, A, B, n, elong, L, cA, cB, useA, lab, keep };
+}
+function process(now){
+  const C = V.crop;
+  if (!C || !camOn || cal.mode || video.readyState < 2) return;
+  pctx.drawImage(video, C.x0, C.y0, C.w, C.h, 0, 0, C.pw, C.ph);
+  const cur = pctx.getImageData(0, 0, C.pw, C.ph).data;
+  if (!V.prev){ V.prev = cur; V.ref = cur; V.empty = cur; V.stableSince = now; V.resetPending = false; return; }
+  const M = V.mask, N = M.length, T = S.thresh, Pv = V.prev;
+  let mot = 0;
+  for (let i = 0, p = 0; i < N; i++, p += 4){
+    if (!M[i]) continue;
+    if (Math.abs(cur[p] - Pv[p]) + Math.abs(cur[p + 1] - Pv[p + 1]) + Math.abs(cur[p + 2] - Pv[p + 2]) > T) mot++;
+  }
+  V.prev = cur; V.mot = mot;
+  const moving = mot > V.th.move;
+  if (moving){ V.stableSince = now; if (mot > V.th.big) V.sawBig = true; }
+  if (moving !== V.moving){ V.moving = moving; renderPill(); }
+  if (now - V.stableSince < S.settle) return;
+  if (V.resetPending){ V.ref = V.empty = cur; V.resetPending = false; V.sawBig = false; return; }
+  if (V.mode === 'idle'){ V.ref = V.empty = cur; V.sawBig = false; return; }
+  if (V.mode === 'takeout'){
+    const cE = diffCount(cur, V.empty, null);
+    V.chg = cE;
+    if (cE < V.th.empty || (V.sawBig && now - V.stableSince > Math.max(S.settle, 1300))){
+      V.ref = V.empty = cur; V.sawBig = false;
+      emit('takeout');
+    }
+    return;
+  }
+  if (V.sawBig){
+    V.sawBig = false;
+    const cE = diffCount(cur, V.empty, null);
+    V.ref = cur;
+    if (cE < V.th.empty){ V.empty = cur; emit('takeout'); }
+    else { if (G && !G.turn.darts.length) V.empty = cur; emit('scene'); }
+    return;
+  }
+  const cnt = diffCount(cur, V.ref, V.bin);
+  V.chg = cnt;
+  if (cnt < V.th.min){ V.ref = cur; return; }
+  if (cnt > V.th.max){ V.ref = cur; if (G && !G.turn.darts.length) V.empty = cur; emit('scene'); return; }
+  const r = extract(V.bin, C.pw, C.ph);
+  V.ref = cur;
+  if (!r) return;
+  const u = C.x0 + (r.tip[0] + 0.5) / C.s, v = C.y0 + (r.tip[1] + 0.5) / C.s;
+  const [bx, by] = applyH(cal.H, u, v);
+  const h = scoreAt(bx, by); h.x = +bx.toFixed(1); h.y = +by.toFixed(1);
+  V.dbg = { tip: r.tip, A: r.A, B: r.B, crop: C, u, v, t: now };
+  if (S.debug) makeDbgImage(V.bin, C.pw, C.ph, r);
+  V.log.push({ t: Math.round(now), label: label(h), x: h.x, y: h.y, px: r.n, elong: +r.elong.toFixed(2) });
+  emit('dart', h);
+}
+function makeDbgImage(bin, pw, ph, r){
+  dbgC.width = pw; dbgC.height = ph;
+  const im = dctx.createImageData(pw, ph), d = im.data;
+  for (let i = 0; i < bin.length; i++){
+    if (!bin[i]) continue;
+    const p = i * 4, inBlob = r.keep[r.lab[i]] === 1;
+    d[p] = 255; d[p + 1] = inBlob ? 210 : 40; d[p + 2] = inBlob ? 40 : 60; d[p + 3] = 170;
+  }
+  dctx.putImageData(im, 0, 0);
+}
+function emit(type, h){
+  if (type === 'dart'){
+    if (G && G.phase === 'throw' && G.players[G.cur].kind === 'human'){ selSlot = null; addHit(h, 'cam'); beep(); }
+  } else if (type === 'takeout'){
+    if (!G || G.players[G.cur].kind !== 'human') return;
+    if (G.phase === 'takeout'){ if (S.autoNext) next('cam'); else toast('Pfeile gezogen – „Weiter“ drücken.'); }
+    else if (G.phase === 'throw' && G.turn.darts.length && S.autoNext) next('cam');
+  } else if (type === 'scene'){
+    toast('Größere Veränderung im Bild – Referenz neu gesetzt.');
+  }
+}
+
+/* ---- Kamera starten/stoppen ---- */
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+function camHelp(err){
+  const n = err && err.name;
+  if (n === 'NotAllowedError' || n === 'SecurityError'){
+    if (inFrame) return 'In dieser Vorschau ist die Kamera gesperrt. Öffne die App direkt im Browser.';
+    return 'Der Kamerazugriff ist blockiert. iPhone: in Safari links in der Adressleiste auf „aA“ → Website-Einstellungen → Kamera → Erlauben. Mac: in der Adressleiste erlauben und unter Systemeinstellungen → Datenschutz & Sicherheit → Kamera den Browser einschalten.';
+  }
+  if (n === 'NotReadableError' || n === 'AbortError') return 'Die Kamera wird gerade von einer anderen App benutzt (z. B. FaceTime, Zoom). Schließe sie und versuch es nochmal.';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Keine passende Kamera gefunden.';
+  return 'Die Kamera konnte nicht gestartet werden.';
+}
+async function startCam(){
+  $('camErr').hidden = true;
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    camError(location.protocol === 'file:'
+      ? 'Dieser Browser gibt die Kamera für heruntergeladene Dateien nicht frei (iPhone und Safari am Mac). Öffne die App über ihren https-Link oder am Mac in Google Chrome.'
+      : 'Die Kamera funktioniert nur über eine https-Adresse oder als Datei in Chrome/Edge am Computer.');
+    return;
+  }
+  stopCam(true);
+  const base = { width: { ideal: 1280 }, height: { ideal: 720 } };
+  const tries = [];
+  if (S.camId) tries.push({ ...base, deviceId: { exact: S.camId } });
+  tries.push({ ...base, facingMode: { ideal: 'environment' } }, true);
+  let lastErr = null;
+  for (const v of tries){
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: v }); break; }
+    catch (err){ lastErr = err; if (err.name === 'NotAllowedError' || err.name === 'SecurityError') break; }
+  }
+  if (!stream){ if (S.camId){ S.camId = ''; saveSettings(); } camError(camHelp(lastErr) + ' (' + (lastErr?.name || 'Fehler') + ')'); return; }
+  const track = stream.getVideoTracks()[0];
+  track.addEventListener('ended', () => { if (document.visibilityState === 'visible' && camOn){ stopCam(false); camError('Die Kamera wurde beendet. Tippe auf „Kamera starten“.'); } });
+  video.srcObject = stream;
+  try { await video.play(); } catch (e) {}
+  camOn = true; S.autoCam = true; saveSettings();
+  camUI(true);
+  keepAwake(true);
+  listCams();
+  if (S.lockExp) setTimeout(lockExposure, 2000);
+  waitVideo();
+}
+let wakeLock = null;
+async function keepAwake(on){
+  try {
+    if (on && !wakeLock && 'wakeLock' in navigator && document.visibilityState === 'visible'){
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock){ await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !camOn || !stream) return;
+  keepAwake(true);
+  if (stream.getVideoTracks().some(t => t.readyState === 'ended')) startCam();
+  else video.play().catch(() => {});
+});
+function camUI(on){ $('camEmpty').hidden = on; $('stage').classList.toggle('off', !on); }
+function camError(msg){ const e = $('camErr'); e.textContent = msg; e.hidden = false; camUI(false); }
+function startFile(file){
+  stopCam(true);
+  video.srcObject = null; video.src = URL.createObjectURL(file); video.loop = false;
+  video.play().catch(() => {});
+  camOn = true; camUI(true); keepAwake(true);
+  waitVideo();
+}
+function waitVideo(){
+  const go = () => {
+    if (!video.videoWidth){ setTimeout(go, 100); return; }
+    view.width = video.videoWidth; view.height = video.videoHeight;
+    computeH();
+    if (cal.pts.length !== 4) toast('Bitte einmal kalibrieren: auf „Kalibrieren“ tippen.', 4000);
+    if (hasRVFC) video.requestVideoFrameCallback(procLoop);
+    renderPill(); render();
+  };
+  go();
+}
+function stopCam(silent){
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  if (video.src){ try { URL.revokeObjectURL(video.src); } catch (e) {} video.removeAttribute('src'); }
+  video.srcObject = null; camOn = false;
+  if (!silent){ camUI(false); S.autoCam = false; saveSettings(); keepAwake(false); }
+  renderPill();
+}
+async function listCams(){
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const curId = stream?.getVideoTracks()[0]?.getSettings?.().deviceId || S.camId;
+    $('camSel').innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}"${d.deviceId === curId ? ' selected' : ''}>${esc(d.label || 'Kamera ' + (i + 1))}</option>`).join('')
+      + '<option value="__file">Videodatei …</option>';
+  } catch (e) {}
+}
+async function lockExposure(){
+  const tr = stream?.getVideoTracks()[0];
+  if (!tr || !tr.getCapabilities) return;
+  try {
+    const c = tr.getCapabilities(), adv = {};
+    if (c.exposureMode?.includes('manual')) adv.exposureMode = 'manual';
+    if (c.whiteBalanceMode?.includes('manual')) adv.whiteBalanceMode = 'manual';
+    if (c.focusMode?.includes('manual')) adv.focusMode = 'manual';
+    if (Object.keys(adv).length) await tr.applyConstraints({ advanced: [adv] });
+  } catch (e) {}
+}
+function procLoop(){
+  if (!camOn) return;
+  const t = performance.now();
+  if (t - V.lastProc >= 55){ V.lastProc = t; try { process(t); } catch (e) { console.error(e); } }
+  if (hasRVFC) video.requestVideoFrameCallback(procLoop);
+}
+
+/* ---- Zeichnen ---- */
+let meterT = 0;
+function draw(){
+  requestAnimationFrame(draw);
+  if (!camOn || !video.videoWidth) return;
+  if (view.width !== video.videoWidth || view.height !== video.videoHeight){ view.width = video.videoWidth; view.height = video.videoHeight; computeH(); }
+  if (!hasRVFC) procLoop();
+  vctx.drawImage(video, 0, 0);
+  const k = view.width / Math.max(1, view.getBoundingClientRect().width);
+  if (cal.Hi && (S.grid || cal.mode)) drawGrid(k, !!cal.mode);
+  if (S.debug) drawDebug(k);
+  drawHits(k);
+  if (cal.mode) drawCal(k);
+  const t = performance.now();
+  if (S.debug && V.th && t - meterT > 250){
+    meterT = t;
+    $('meter').textContent = `Modus ${V.mode} · Bewegung ${V.mot} px · Änderung ${V.chg} px · Pfeil zwischen ${Math.round(V.th.min)} und ${Math.round(V.th.max)} px · Auflösung ${V.crop ? V.crop.pw + '×' + V.crop.ph : '–'}`;
+  }
+}
+function gridPath(){
+  const H = cal.Hi;
+  vctx.beginPath();
+  for (const r of [R.bull, R.outer, R.tIn, R.tOut, R.dIn, R.dOut]){
+    for (let a = 0; a <= 90; a++){ const t = a / 90 * 2 * Math.PI, [u, v] = applyH(H, r * Math.cos(t), r * Math.sin(t)); a ? vctx.lineTo(u, v) : vctx.moveTo(u, v); }
+  }
+  for (let i = 0; i < 20; i++){
+    const t = (90 - 18 * i + 9) * Math.PI / 180;
+    const [u1, v1] = applyH(H, R.outer * Math.cos(t), R.outer * Math.sin(t)), [u2, v2] = applyH(H, R.dOut * Math.cos(t), R.dOut * Math.sin(t));
+    vctx.moveTo(u1, v1); vctx.lineTo(u2, v2);
+  }
+}
+function drawGrid(k, strong){
+  vctx.save();
+  vctx.lineWidth = (strong ? 1.6 : 1.2) * k;
+  vctx.strokeStyle = strong ? 'rgba(242,191,74,.95)' : 'rgba(120,230,255,.5)';
+  gridPath(); vctx.stroke();
+  if (strong){
+    vctx.fillStyle = '#f2bf4a'; vctx.font = `700 ${Math.round(16 * k)}px "Barlow Condensed",sans-serif`;
+    vctx.textAlign = 'center'; vctx.textBaseline = 'middle';
+    for (let i = 0; i < 20; i++){ const t = (90 - 18 * i) * Math.PI / 180, [u, v] = applyH(cal.Hi, 190 * Math.cos(t), 190 * Math.sin(t)); vctx.fillText(ORDER[i], u, v); }
+  }
+  vctx.restore();
+}
+function drawDebug(k){
+  const C = V.crop;
+  if (!C) return;
+  vctx.save();
+  vctx.setLineDash([6 * k, 6 * k]); vctx.strokeStyle = 'rgba(255,255,255,.4)'; vctx.lineWidth = k;
+  vctx.strokeRect(C.x0, C.y0, C.w, C.h); vctx.setLineDash([]);
+  const d = V.dbg;
+  if (d && dbgC.width && d.crop === C){
+    vctx.drawImage(dbgC, C.x0, C.y0, C.w, C.h);
+    const toV = ([x, y]) => [C.x0 + (x + 0.5) / C.s, C.y0 + (y + 0.5) / C.s];
+    const a = toV(d.A), b = toV(d.B), t = toV(d.tip);
+    vctx.strokeStyle = '#6ee6ff'; vctx.lineWidth = 2 * k;
+    vctx.beginPath(); vctx.moveTo(a[0], a[1]); vctx.lineTo(b[0], b[1]); vctx.stroke();
+    vctx.fillStyle = '#f2bf4a'; vctx.beginPath(); vctx.arc(t[0], t[1], 5 * k, 0, 2 * Math.PI); vctx.fill();
+  }
+  vctx.restore();
+}
+function drawHits(k){
+  if (!cal.Hi || !G) return;
+  vctx.save();
+  vctx.font = `700 ${Math.round(13 * k)}px "Barlow Condensed",sans-serif`; vctx.textAlign = 'center'; vctx.textBaseline = 'middle';
+  G.turn.darts.forEach((h, i) => {
+    if (h.x == null || h.src === 'bot') return;
+    const [u, v] = applyH(cal.Hi, h.x, h.y);
+    vctx.beginPath(); vctx.arc(u, v, 9 * k, 0, 2 * Math.PI);
+    vctx.fillStyle = selSlot === i ? '#f2bf4a' : 'rgba(255,255,255,.92)'; vctx.fill();
+    vctx.lineWidth = 2 * k; vctx.strokeStyle = '#000'; vctx.stroke();
+    vctx.fillStyle = '#000'; vctx.fillText(String(i + 1), u, v + 0.5 * k);
+  });
+  const d = V.dbg;
+  if (d && performance.now() - d.t < 1500){
+    vctx.beginPath(); vctx.arc(d.u, d.v, 24 * k, 0, 2 * Math.PI);
+    vctx.strokeStyle = '#f2bf4a'; vctx.lineWidth = 3 * k; vctx.stroke();
+  }
+  vctx.restore();
+}
+function drawCal(k){
+  vctx.save();
+  vctx.font = `700 ${Math.round(14 * k)}px Barlow,sans-serif`; vctx.textAlign = 'center'; vctx.textBaseline = 'middle';
+  cal.pts.forEach(([u, v], i) => {
+    const x = u * view.width, y = v * view.height;
+    vctx.beginPath(); vctx.arc(x, y, 11 * k, 0, 2 * Math.PI);
+    vctx.fillStyle = 'rgba(242,191,74,.25)'; vctx.fill(); vctx.lineWidth = 2.5 * k; vctx.strokeStyle = '#f2bf4a'; vctx.stroke();
+    vctx.beginPath(); vctx.arc(x, y, 2 * k, 0, 2 * Math.PI); vctx.fillStyle = '#f2bf4a'; vctx.fill();
+    vctx.fillStyle = '#fff'; vctx.fillText(String(CAL_T[i].n), x, y - 22 * k);
+  });
+  if (cal.drag){
+    const { x, y } = cal.drag;
+    vctx.beginPath(); vctx.arc(x, y, 11 * k, 0, 2 * Math.PI); vctx.strokeStyle = '#fff'; vctx.lineWidth = 2 * k; vctx.stroke();
+    drawLoupe(k, x, y);
+  }
+  vctx.restore();
+}
+function drawLoupe(k, x, y){
+  const R0 = Math.min(110 * k, view.height * 0.22), Z = 3;
+  const cx = x < view.width / 2 ? view.width - R0 - 14 * k : R0 + 14 * k, cy = R0 + 14 * k;
+  vctx.save();
+  vctx.beginPath(); vctx.arc(cx, cy, R0, 0, 2 * Math.PI); vctx.clip();
+  vctx.fillStyle = '#000'; vctx.fillRect(cx - R0, cy - R0, 2 * R0, 2 * R0);
+  vctx.translate(cx, cy); vctx.scale(Z, Z); vctx.translate(-x, -y);
+  vctx.drawImage(video, 0, 0);
+  if (cal.Hi){ vctx.lineWidth = 1.2 * k / Z; vctx.strokeStyle = 'rgba(242,191,74,.9)'; gridPath(); vctx.stroke(); }
+  vctx.restore();
+  vctx.save();
+  vctx.strokeStyle = '#fff'; vctx.lineWidth = 1.5 * k;
+  vctx.beginPath(); vctx.moveTo(cx - 14 * k, cy); vctx.lineTo(cx + 14 * k, cy); vctx.moveTo(cx, cy - 14 * k); vctx.lineTo(cx, cy + 14 * k); vctx.stroke();
+  vctx.beginPath(); vctx.arc(cx, cy, R0, 0, 2 * Math.PI); vctx.lineWidth = 3 * k; vctx.strokeStyle = '#f2bf4a'; vctx.stroke();
+  vctx.restore();
+}
+
+/* ---- Kalibrierung ---- */
+function startCal(){
+  if (!camOn || !video.videoWidth){ toast('Starte zuerst die Kamera.'); return; }
+  if (!cal.mode) cal.backup = cal.pts.slice();
+  cal.mode = 'place'; cal.pts = []; cal.H = cal.Hi = null; V.crop = null; selSlot = null;
+  $('toast').hidden = true;
+  updateCalBar(); setDetMode('idle'); render();
+}
+function updateCalBar(){
+  const bar = $('calBar');
+  bar.hidden = !cal.mode;
+  if (!cal.mode) return;
+  if (cal.mode === 'place'){
+    const t = CAL_T[cal.pts.length];
+    $('calText').textContent = `Punkt ${cal.pts.length + 1} von 4: Tippe auf die Außenkante des Doppelrings ${t.txt}. Gedrückt halten zeigt eine Lupe.`;
+  } else $('calText').textContent = 'Liegt das gelbe Gitter auf den Drähten? Sonst die Punkte mit der Maus oder dem Finger nachziehen.';
+  $('calDone').disabled = cal.mode !== 'adjust';
+}
+function finishCal(){
+  if (cal.pts.length !== 4) return;
+  if (!calValid()){ toast('Die Punkte ergeben kein gültiges Viereck. Bitte neu setzen.'); return; }
+  cal.mode = null; cal.backup = null;
+  store.set('calib', { pts: cal.pts });
+  computeH(); updateCalBar(); afterChange({});
+  toast('Kalibriert. Viel Spaß beim Werfen!');
+}
+function cancelCal(){
+  cal.mode = null; cal.drag = null;
+  if (cal.backup) cal.pts = cal.backup;
+  cal.backup = null;
+  computeH(); updateCalBar(); afterChange({});
+}
+function evPos(e){ const r = view.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * view.width, (e.clientY - r.top) / r.height * view.height]; }
+view.addEventListener('pointerdown', e => {
+  if (!camOn || !video.videoWidth) return;
+  const [x, y] = evPos(e);
+  if (cal.mode === 'place'){
+    view.setPointerCapture(e.pointerId); cal.drag = { i: cal.pts.length, x, y }; e.preventDefault(); return;
+  }
+  if (cal.mode === 'adjust'){
+    const k = view.width / view.getBoundingClientRect().width;
+    let bi = -1, bd = 40 * k;
+    cal.pts.forEach(([u, v], i) => { const d = Math.hypot(u * view.width - x, v * view.height - y); if (d < bd){ bd = d; bi = i; } });
+    if (bi >= 0){ view.setPointerCapture(e.pointerId); cal.drag = { i: bi, x, y, adj: true }; e.preventDefault(); }
+    return;
+  }
+  if (cal.H){ const [bx, by] = applyH(cal.H, x, y); manualHit(bx, by); }
+});
+view.addEventListener('pointermove', e => {
+  if (!cal.drag) return;
+  const [x, y] = evPos(e);
+  cal.drag.x = x; cal.drag.y = y;
+  if (cal.drag.adj){ cal.pts[cal.drag.i] = [x / view.width, y / view.height]; computeH(); }
+});
+const endDrag = () => {
+  const d = cal.drag;
+  if (!d) return;
+  cal.drag = null;
+  const p = [d.x / view.width, d.y / view.height];
+  if (cal.mode === 'place'){
+    cal.pts.push(p);
+    if (cal.pts.length === 4){ cal.mode = 'adjust'; computeH(); }
+  } else if (cal.mode === 'adjust'){ cal.pts[d.i] = p; computeH(); }
+  updateCalBar(); renderMarks();
+};
+view.addEventListener('pointerup', endDrag);
+view.addEventListener('pointercancel', endDrag);
+
+/* ---- Manuelle Eingabe ---- */
+function manualHit(x, y){
+  if (!G) return;
+  const h = scoreAt(x, y); h.x = +x.toFixed(1); h.y = +y.toFixed(1);
+  applyManual(h);
+}
+function applyManual(h){
+  if (!G) return;
+  if (selSlot != null){ replaceHit(selSlot, h); return; }
+  const p = G.players[G.cur];
+  if (p.kind !== 'human'){ toast('Der Bot ist gerade am Zug.'); return; }
+  if (G.phase === 'throw') addHit(h, 'hand');
+  else if (G.phase === 'takeout') toast('Aufnahme ist voll. Pfeil-Feld antippen zum Ändern oder „Weiter“ drücken.');
+  else toast('Leg beendet – starte das nächste Leg.');
+}
+$('board').addEventListener('click', e => {
+  const svg = $('board'), pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+  manualHit(q.x, -q.y);
+});
+$('turn').addEventListener('click', e => {
+  const b = e.target.closest('.slot');
+  if (!b || b.disabled) return;
+  const i = +b.dataset.i;
+  selSlot = selSlot === i ? null : i;
+  render();
+});
+$('turnInfo').addEventListener('click', e => { if (e.target.id === 'btnDel' && selSlot != null) removeHit(selSlot); });
+$('btnMiss').addEventListener('click', () => applyManual(mk(0, 0)));
+$('btnUndo').addEventListener('click', undo);
+$('btnNext').addEventListener('click', () => next('hand'));
+$('btnLeg').addEventListener('click', newLeg);
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,select,textarea,dialog')) return;
+  if (e.key === 'Backspace'){ e.preventDefault(); undo(); }
+  else if (e.key === 'Enter'){ e.preventDefault(); next('hand'); }
+  else if (e.key === 'm' || e.key === 'M'){ applyManual(mk(0, 0)); }
+  else if (e.key === 'Escape' && cal.mode){ cancelCal(); }
+});
+
+/* ---- Kamera-Bedienung ---- */
+$('btnCam').addEventListener('click', () => { beep(660, 0.05); startCam(); });
+$('btnFile').addEventListener('click', () => $('fileVid').click());
+$('fileVid').addEventListener('change', () => { const f = $('fileVid').files[0]; if (f) startFile(f); $('fileVid').value = ''; });
+$('btnCamStop').addEventListener('click', () => stopCam(false));
+$('camSel').addEventListener('change', e => {
+  const v = e.target.value;
+  if (v === '__file'){ $('fileVid').click(); return; }
+  if (!v) return;
+  S.camId = v; saveSettings(); startCam();
+});
+$('btnCal').addEventListener('click', startCal);
+$('calRedo').addEventListener('click', () => { cal.mode = null; startCal(); });
+$('calDone').addEventListener('click', finishCal);
+$('calCancel').addEventListener('click', cancelCal);
+$('btnRef').addEventListener('click', () => { V.resetPending = true; V.sawBig = false; toast('Referenzbild wird neu aufgenommen.'); });
+
+/* ---- Dialog: Neues Spiel ---- */
+let draft = [];
+const KINDS = [['human', 'Mensch'], ['easy', 'Bot Leicht'], ['mid', 'Bot Mittel'], ['pro', 'Bot Profi']];
+const isDefaultName = n => /^(Spieler \d+|Bot (Leicht|Mittel|Profi))( \d+)?$/.test(n.trim()) || !n.trim();
+function kindOf(p){ return p.kind === 'human' ? 'human' : p.level; }
+function renderDraft(){
+  $('plRows').innerHTML = draft.map((p, i) => `<div class="plrow" data-i="${i}">
+    <input type="text" value="${esc(p.name)}" maxlength="20" aria-label="Name ${i + 1}">
+    <select aria-label="Typ ${i + 1}">${KINDS.map(([v, t]) => `<option value="${v}"${kindOf(p) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <button type="button" class="btn x" aria-label="Entfernen"${draft.length < 2 ? ' disabled' : ''}>×</button></div>`).join('');
+  $('addPl').disabled = draft.length >= 4;
+}
+function defaultName(k){
+  if (k === 'human'){ let n = 1; while (draft.some(p => p.name === 'Spieler ' + n)) n++; return 'Spieler ' + n; }
+  const base = 'Bot ' + LEVELS[k].name; let name = base, n = 2;
+  while (draft.some(p => p.name === name)) name = base + ' ' + n++;
+  return name;
+}
+$('plRows').addEventListener('input', e => {
+  const row = e.target.closest('.plrow'); if (!row) return;
+  const p = draft[+row.dataset.i];
+  if (e.target.tagName === 'INPUT') p.name = e.target.value;
+});
+$('plRows').addEventListener('change', e => {
+  const row = e.target.closest('.plrow'); if (!row || e.target.tagName !== 'SELECT') return;
+  const p = draft[+row.dataset.i], k = e.target.value;
+  const rename = isDefaultName(p.name);
+  if (k === 'human'){ p.kind = 'human'; } else { p.kind = 'bot'; p.level = k; }
+  if (rename){ p.name = ''; p.name = defaultName(k); }
+  renderDraft();
+});
+$('plRows').addEventListener('click', e => {
+  if (!e.target.classList.contains('x')) return;
+  draft.splice(+e.target.closest('.plrow').dataset.i, 1); renderDraft();
+});
+$('addPl').addEventListener('click', () => {
+  if (draft.length >= 4) return;
+  const hasHuman = draft.some(p => p.kind === 'human');
+  const k = hasHuman ? 'mid' : 'human';
+  draft.push({ name: defaultName(k), kind: k === 'human' ? 'human' : 'bot', level: k === 'human' ? 'mid' : k });
+  renderDraft();
+});
+function syncModeOpts(){
+  const m = $('frmNew').elements.mode.value;
+  $('optX01').hidden = m !== 'x01'; $('optATC').hidden = m !== 'atc';
+}
+$('frmNew').addEventListener('change', e => { if (e.target.name === 'mode') syncModeOpts(); });
+function openNew(){
+  const c = Object.assign({}, DEFAULT_CFG, store.get('cfg', {}));
+  const f = $('frmNew').elements;
+  f.mode.value = c.mode; f.start.value = String(c.start); f.out.value = c.out; f.atcMode.value = c.atcMode;
+  $('atcBull').checked = !!c.atcBull; $('atcSkip').checked = !!c.atcSkip;
+  draft = (c.players && c.players.length ? c.players : DEFAULT_CFG.players).map(p => ({ ...p }));
+  renderDraft(); syncModeOpts();
+  $('dlgNew').showModal();
+}
+$('frmNew').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const players = draft.map((p, i) => ({ name: (p.name || '').trim() || (p.kind === 'bot' ? 'Bot ' + LEVELS[p.level].name : 'Spieler ' + (i + 1)), kind: p.kind, level: p.level || 'mid' }));
+  const cfg = { mode: f.mode.value, start: +f.start.value, out: f.out.value, atcMode: f.atcMode.value,
+    atcBull: $('atcBull').checked, atcSkip: $('atcSkip').checked, players };
+  store.set('cfg', cfg);
+  $('dlgNew').close();
+  newGame(cfg);
+});
+$('newCancel').addEventListener('click', () => { $('dlgNew').close(); if (!G) newGame(DEFAULT_CFG); });
+$('btnNew').addEventListener('click', openNew);
+$('btnNew2').addEventListener('click', openNew);
+
+/* ---- Dialog: Einstellungen ---- */
+const SET_BOOL = { sAutoNext:'autoNext', sLockExp:'lockExp', sGrid:'grid', sDebug:'debug', sCoachShow:'coachShow', sCoachVoice:'coachVoice', sCaller:'caller', sBeep:'beep' };
+const SET_RNG = { sThresh:['thresh', v => String(v)], sSettle:['settle', v => v + ' ms'], sTipExt:['tipExt', v => v + ' %'] };
+function fillSettings(){
+  for (const [id, k] of Object.entries(SET_BOOL)) $(id).checked = !!S[k];
+  for (const [id, [k, f]] of Object.entries(SET_RNG)){ $(id).value = S[k]; $('o' + id.slice(1)).textContent = f(S[k]); }
+  $('sTip').value = S.tip;
+}
+function onSet(e){
+  const id = e.target.id;
+  if (SET_BOOL[id]) S[SET_BOOL[id]] = e.target.checked;
+  else if (SET_RNG[id]){ const [k, f] = SET_RNG[id]; S[k] = +e.target.value; $('o' + id.slice(1)).textContent = f(S[k]); }
+  else if (id === 'sTip') S.tip = e.target.value;
+  else return;
+  saveSettings();
+  $('meter').hidden = !S.debug;
+  if (id === 'sCoachVoice' && S.coachVoice){ lastSpoken = ''; coachSpeak(); }
+  render();
+}
+$('frmSet').addEventListener('input', onSet);
+$('frmSet').addEventListener('change', onSet);
+$('frmSet').addEventListener('submit', e => { e.preventDefault(); $('dlgSet').close(); });
+$('btnSettings').addEventListener('click', () => { fillSettings(); $('dlgSet').showModal(); });
+$('voiceTest').addEventListener('click', () => { say('Du brauchst 100. Triple 20, Doppel 20.'); });
+$('calClear').addEventListener('click', () => {
+  cal.pts = []; cal.H = cal.Hi = null; V.crop = null; store.set('calib', null);
+  toast('Kalibrierung gelöscht.'); render();
+});
+
+/* ================= Start ================= */
+buildBoard();
+$('meter').hidden = !S.debug;
+{
+  const g = store.get('game', null);
+  if (g && g.players && g.players.length && g.turn && g.cfg){ G = g; prevPhase = G.phase; prevCur = G.cur; afterChange({ undo: true }); }
+  else { newGame(store.get('cfg', DEFAULT_CFG)); setTimeout(openNew, 50); }
+}
+requestAnimationFrame(draw);
+if (S.autoCam && navigator.permissions && navigator.mediaDevices){
+  navigator.permissions.query({ name: 'camera' }).then(r => { if (r.state === 'granted') startCam(); }).catch(() => {});
+}
+
+/* Schnittstelle für Tests */
+window.__DA = {
+  get G(){ return G; }, S, V, cal, BOT_MS, dbgC, pc, newGame, addHit, next, undo, evalTurn: () => evalTurn(), coachPlan, checkout, setupThrow,
+  scoreAt, label, startCam, homography, applyH, botThrow, LEVELS,
+  setCalib(pts){ cal.pts = pts; store.set('calib', { pts }); cal.mode = null; computeH(); updateCalBar(); render(); }
+};
+}
+</script>
+</body>
+</html>
